@@ -2,7 +2,8 @@
 
 An interactive, web-based 3D visualization project that allows users to explore beautiful environments using **Hand Gestures** (via webcam) or standard **Mouse/Trackpad** controls. 
 
-Built with **Three.js** for 3D rendering and **MediaPipe** for real-time hand tracking.
+Built with **Three.js** for 3D rendering and **MediaPipe** for real-time hand tracking.  
+https://punnawitack3003.github.io/gesture-view/
 
 ## 🌟 Features
 
