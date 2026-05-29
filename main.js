@@ -1,11 +1,10 @@
 import * as THREE from 'three';
 
 // --------------------------------------------------------
-// 1. Three.js Galaxy Setup
+// 1. Three.js Scene Setup & State
 // --------------------------------------------------------
 const container = document.getElementById('webgl-container');
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x000000, 0.001);
 
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
 camera.position.set(0, 5, 25);
@@ -15,52 +14,60 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(window.devicePixelRatio);
 container.appendChild(renderer.domElement);
 
-const parameters = {
-    count: 150000,
-    size: 0.03,
-    radius: 18,
-    branches: 5,
-    spin: 1.2,
-    randomness: 0.6,
-    randomnessPower: 3,
-    insideColor: '#ff6030',
-    outsideColor: '#1b3984'
-};
-
 let geometry = null;
 let material = null;
 let points = null;
+let currentMode = 'galaxy';
 
-function generateGalaxy() {
+let handColor1 = '#bb86fc';
+let handColor2 = '#03dac6';
+
+// --------------------------------------------------------
+// 2. Generation Functions
+// --------------------------------------------------------
+function clearScene() {
     if(points !== null) {
         geometry.dispose();
         material.dispose();
+        if(material.map) material.map.dispose();
         scene.remove(points);
+        points = null;
     }
+}
 
+function generateGalaxy() {
+    clearScene();
+    scene.background = new THREE.Color(0x050510);
+    scene.fog = new THREE.FogExp2(0x050510, 0.015);
+    
+    handColor1 = '#ff6030';
+    handColor2 = '#1b3984';
+
+    const params = { count: 100000, size: 0.04, radius: 20, branches: 4, spin: 1, randomness: 0.5, randomnessPower: 3 };
+    
     geometry = new THREE.BufferGeometry();
-    const positions = new Float32Array(parameters.count * 3);
-    const colors = new Float32Array(parameters.count * 3);
+    const positions = new Float32Array(params.count * 3);
+    const colors = new Float32Array(params.count * 3);
 
-    const colorInside = new THREE.Color(parameters.insideColor);
-    const colorOutside = new THREE.Color(parameters.outsideColor);
+    const colorInside = new THREE.Color('#ff6030');
+    const colorOutside = new THREE.Color('#1b3984');
 
-    for(let i = 0; i < parameters.count; i++) {
+    for(let i = 0; i < params.count; i++) {
         const i3 = i * 3;
-        const radius = Math.random() * parameters.radius;
-        const spinAngle = radius * parameters.spin;
-        const branchAngle = (i % parameters.branches) / parameters.branches * Math.PI * 2;
+        const radius = Math.random() * params.radius;
+        const spinAngle = radius * params.spin;
+        const branchAngle = (i % params.branches) / params.branches * Math.PI * 2;
         
-        const randomX = Math.pow(Math.random(), parameters.randomnessPower) * (Math.random() < 0.5 ? 1 : -1) * parameters.randomness * radius;
-        const randomY = Math.pow(Math.random(), parameters.randomnessPower) * (Math.random() < 0.5 ? 1 : -1) * parameters.randomness * radius;
-        const randomZ = Math.pow(Math.random(), parameters.randomnessPower) * (Math.random() < 0.5 ? 1 : -1) * parameters.randomness * radius;
+        const randomX = Math.pow(Math.random(), params.randomnessPower) * (Math.random() < 0.5 ? 1 : -1) * params.randomness * radius;
+        const randomY = Math.pow(Math.random(), params.randomnessPower) * (Math.random() < 0.5 ? 1 : -1) * params.randomness * radius;
+        const randomZ = Math.pow(Math.random(), params.randomnessPower) * (Math.random() < 0.5 ? 1 : -1) * params.randomness * radius;
 
         positions[i3    ] = Math.cos(branchAngle + spinAngle) * radius + randomX;
         positions[i3 + 1] = randomY;
         positions[i3 + 2] = Math.sin(branchAngle + spinAngle) * radius + randomZ;
 
         const mixedColor = colorInside.clone();
-        mixedColor.lerp(colorOutside, radius / parameters.radius);
+        mixedColor.lerp(colorOutside, radius / params.radius);
         
         colors[i3    ] = mixedColor.r;
         colors[i3 + 1] = mixedColor.g;
@@ -71,17 +78,200 @@ function generateGalaxy() {
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
     material = new THREE.PointsMaterial({
-        size: parameters.size,
+        size: params.size,
         sizeAttenuation: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        vertexColors: true
+        vertexColors: true,
+        transparent: true
     });
 
     points = new THREE.Points(geometry, material);
     scene.add(points);
 }
+
+function generateUnderwater() {
+    clearScene();
+    scene.background = new THREE.Color(0x001020);
+    scene.fog = new THREE.FogExp2(0x001020, 0.035);
+    
+    handColor1 = '#00f2fe';
+    handColor2 = '#4facfe';
+
+    const params = { count: 8000, size: 0.3, area: 40 };
+    
+    geometry = new THREE.BufferGeometry();
+    const positions = new Float32Array(params.count * 3);
+    const colors = new Float32Array(params.count * 3);
+    const velocities = new Float32Array(params.count);
+
+    const c1 = new THREE.Color('#00f2fe');
+    const c2 = new THREE.Color('#4facfe');
+    const c3 = new THREE.Color('#ffffff');
+
+    for(let i = 0; i < params.count; i++) {
+        const i3 = i * 3;
+        
+        positions[i3    ] = (Math.random() - 0.5) * params.area;
+        positions[i3 + 1] = (Math.random() - 0.5) * params.area;
+        positions[i3 + 2] = (Math.random() - 0.5) * params.area;
+
+        velocities[i] = 0.02 + Math.random() * 0.06;
+
+        const randColor = Math.random();
+        let color = c1;
+        if(randColor > 0.6) color = c2;
+        if(randColor > 0.9) color = c3;
+
+        colors[i3    ] = color.r;
+        colors[i3 + 1] = color.g;
+        colors[i3 + 2] = color.b;
+    }
+
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geometry.setAttribute('velocity', new THREE.BufferAttribute(velocities, 1));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 32;
+    canvas.height = 32;
+    const context = canvas.getContext('2d');
+    const gradient = context.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gradient.addColorStop(0, 'rgba(255,255,255,1)');
+    gradient.addColorStop(0.2, 'rgba(0,242,254,1)');
+    gradient.addColorStop(0.4, 'rgba(0,100,200,0.5)');
+    gradient.addColorStop(1, 'rgba(0,0,0,0)');
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, 32, 32);
+    
+    const texture = new THREE.CanvasTexture(canvas);
+
+    material = new THREE.PointsMaterial({
+        size: params.size,
+        sizeAttenuation: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        vertexColors: true,
+        map: texture,
+        transparent: true
+    });
+
+    points = new THREE.Points(geometry, material);
+    scene.add(points);
+}
+
+function generateStarryNight() {
+    clearScene();
+    scene.background = new THREE.Color(0x01020a);
+    scene.fog = new THREE.FogExp2(0x01020a, 0.015);
+    
+    handColor1 = '#f6d365';
+    handColor2 = '#fda085';
+
+    const params = { count: 15000, size: 0.15, area: 60 };
+    
+    geometry = new THREE.BufferGeometry();
+    const positions = new Float32Array(params.count * 3);
+    const colors = new Float32Array(params.count * 3);
+
+    const color1 = new THREE.Color('#ffffff'); // white star
+    const color2 = new THREE.Color('#f6d365'); // yellow star
+    const color3 = new THREE.Color('#a1c4fd'); // blue star
+
+    for(let i = 0; i < params.count; i++) {
+        const i3 = i * 3;
+        
+        // Random spherical distribution
+        const radius = params.area * (0.3 + 0.7 * Math.random());
+        const theta = Math.random() * 2 * Math.PI;
+        const phi = Math.acos(2 * Math.random() - 1);
+        
+        positions[i3    ] = radius * Math.sin(phi) * Math.cos(theta);
+        positions[i3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+        positions[i3 + 2] = radius * Math.cos(phi);
+
+        const randColor = Math.random();
+        let color = color1;
+        if(randColor > 0.7) color = color2;
+        if(randColor > 0.9) color = color3;
+
+        colors[i3    ] = color.r;
+        colors[i3 + 1] = color.g;
+        colors[i3 + 2] = color.b;
+    }
+
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    
+    const canvas = document.createElement('canvas');
+    canvas.width = 16;
+    canvas.height = 16;
+    const context = canvas.getContext('2d');
+    const gradient = context.createRadialGradient(8, 8, 0, 8, 8, 8);
+    gradient.addColorStop(0, 'rgba(255,255,255,1)');
+    gradient.addColorStop(0.2, 'rgba(255,255,255,0.8)');
+    gradient.addColorStop(0.5, 'rgba(255,255,255,0.2)');
+    gradient.addColorStop(1, 'rgba(0,0,0,0)');
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, 16, 16);
+    const texture = new THREE.CanvasTexture(canvas);
+
+    material = new THREE.PointsMaterial({
+        size: params.size,
+        sizeAttenuation: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        vertexColors: true,
+        map: texture,
+        transparent: true
+    });
+
+    points = new THREE.Points(geometry, material);
+    scene.add(points);
+}
+
+// Default Mode
 generateGalaxy();
+
+// --------------------------------------------------------
+// 3. UI and Mode Switching
+// --------------------------------------------------------
+const modeButtons = document.querySelectorAll('.mode-btn');
+const modeTitle = document.getElementById('mode-title');
+
+modeButtons.forEach(btn => {
+    btn.addEventListener('click', (e) => {
+        modeButtons.forEach(b => b.classList.remove('active'));
+        e.currentTarget.classList.add('active');
+        
+        const selectedMode = e.currentTarget.getAttribute('data-mode');
+        currentMode = selectedMode;
+        
+        // Reset camera positions smoothly
+        targetRotationX = 0;
+        targetRotationY = 0;
+        targetZoom = 25;
+        
+        // Apply Mode
+        if (selectedMode === 'galaxy') {
+            generateGalaxy();
+            modeTitle.innerText = 'Galaxy View';
+            modeTitle.style.background = 'linear-gradient(90deg, #bb86fc, #03dac6)';
+            document.body.style.backgroundColor = '#050510';
+        } else if (selectedMode === 'underwater') {
+            generateUnderwater();
+            modeTitle.innerText = 'Underwater View';
+            modeTitle.style.background = 'linear-gradient(90deg, #00f2fe, #4facfe)';
+            document.body.style.backgroundColor = '#001020';
+        } else if (selectedMode === 'starrynight') {
+            generateStarryNight();
+            modeTitle.innerText = 'Starry Night View';
+            modeTitle.style.background = 'linear-gradient(90deg, #f6d365, #fda085)';
+            document.body.style.backgroundColor = '#01020a';
+        }
+        modeTitle.style.webkitBackgroundClip = 'text';
+    });
+});
 
 window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -90,7 +280,7 @@ window.addEventListener('resize', () => {
 });
 
 // --------------------------------------------------------
-// 2. Gesture Control Variables
+// 4. Gesture Control Variables
 // --------------------------------------------------------
 let targetRotationX = 0;
 let targetRotationY = 0;
@@ -100,7 +290,7 @@ let currentRotationX = 0;
 let currentRotationY = 0;
 
 // --------------------------------------------------------
-// 3. MediaPipe Hand Tracking Setup
+// 5. MediaPipe Hand Tracking Setup
 // --------------------------------------------------------
 const videoElement = document.getElementById('input_video');
 const canvasElement = document.getElementById('output_canvas');
@@ -114,42 +304,35 @@ function onResults(results) {
 
     canvasCtx.save();
     canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
-    // Draw mirrored video frame
     canvasCtx.scale(-1, 1);
     canvasCtx.translate(-canvasElement.width, 0);
     canvasCtx.drawImage(results.image, 0, 0, canvasElement.width, canvasElement.height);
     canvasCtx.restore();
     
-    // Draw landmarks non-mirrored (since canvas itself is scaled in CSS)
-    // Wait, the CSS scaleX(-1) mirrors everything inside the canvas.
-    // So we just draw normally.
     canvasCtx.save();
     if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
         for (const landmarks of results.multiHandLandmarks) {
-            drawConnectors(canvasCtx, landmarks, HAND_CONNECTIONS, {color: '#03dac6', lineWidth: 2});
-            drawLandmarks(canvasCtx, landmarks, {color: '#bb86fc', lineWidth: 1, radius: 2});
+            drawConnectors(canvasCtx, landmarks, HAND_CONNECTIONS, {color: handColor1, lineWidth: 2});
+            drawLandmarks(canvasCtx, landmarks, {color: handColor2, lineWidth: 1, radius: 2});
         }
 
         const hand = results.multiHandLandmarks[0];
         
-        // Landmarks: 8 = Index tip, 4 = Thumb tip, 9 = Middle finger base (approx center)
         const indexTip = hand[8];
         const thumbTip = hand[4];
         
-        // 3.1 Calculate Orbit (Rotation)
         const handCenterX = hand[9].x; 
         const handCenterY = hand[9].y;
 
         targetRotationY = (handCenterX - 0.5) * Math.PI * 2; 
         targetRotationX = (handCenterY - 0.5) * Math.PI;     
 
-        // 3.2 Calculate Zoom (Pinch)
         const dx = indexTip.x - thumbTip.x;
         const dy = indexTip.y - thumbTip.y;
         const pinchDistance = Math.sqrt(dx*dx + dy*dy);
         
         const zoomMin = 5;
-        const zoomMax = 50;
+        const zoomMax = (currentMode === 'starrynight') ? 45 : 35; 
         
         const dMin = 0.02;
         const dMax = 0.25;
@@ -184,17 +367,35 @@ const cameraCapture = new Camera(videoElement, {
 cameraCapture.start();
 
 // --------------------------------------------------------
-// 4. Animation Loop
+// 6. Animation Loop
 // --------------------------------------------------------
 const clock = new THREE.Clock();
 
 function animate() {
     requestAnimationFrame(animate);
-    
     const elapsedTime = clock.getElapsedTime();
 
     if (points) {
-        points.rotation.y = elapsedTime * 0.03;
+        if (currentMode === 'galaxy') {
+            points.rotation.y = elapsedTime * 0.03;
+        } 
+        else if (currentMode === 'underwater') {
+            const positions = geometry.attributes.position.array;
+            const velocities = geometry.attributes.velocity.array;
+            const area = 40;
+            for(let i = 0; i < velocities.length; i++) {
+                const i3 = i * 3;
+                positions[i3 + 1] += velocities[i];
+                if(positions[i3 + 1] > area / 2) {
+                    positions[i3 + 1] = -area / 2;
+                }
+            }
+            geometry.attributes.position.needsUpdate = true;
+        }
+        else if (currentMode === 'starrynight') {
+            points.rotation.y = elapsedTime * 0.01;
+            points.rotation.x = elapsedTime * 0.005;
+        }
     }
 
     currentRotationX += (targetRotationX - currentRotationX) * 0.05;
