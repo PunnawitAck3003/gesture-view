@@ -17,6 +17,7 @@ container.appendChild(renderer.domElement);
 let geometry = null;
 let material = null;
 let points = null;
+let sceneObjects = []; // To keep track of extra meshes (moon, light rays, etc)
 let currentMode = 'galaxy';
 
 let handColor1 = '#bb86fc';
@@ -33,6 +34,16 @@ function clearScene() {
         scene.remove(points);
         points = null;
     }
+    // Clean up extra objects
+    sceneObjects.forEach(obj => {
+        if(obj.geometry) obj.geometry.dispose();
+        if(obj.material) {
+            if(Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+            else obj.material.dispose();
+        }
+        scene.remove(obj);
+    });
+    sceneObjects = [];
 }
 
 function generateGalaxy() {
@@ -98,8 +109,8 @@ function generateUnderwater() {
     handColor1 = '#00f2fe';
     handColor2 = '#4facfe';
 
+    // 1. Bubbles
     const params = { count: 8000, size: 0.3, area: 40 };
-    
     geometry = new THREE.BufferGeometry();
     const positions = new Float32Array(params.count * 3);
     const colors = new Float32Array(params.count * 3);
@@ -111,11 +122,9 @@ function generateUnderwater() {
 
     for(let i = 0; i < params.count; i++) {
         const i3 = i * 3;
-        
         positions[i3    ] = (Math.random() - 0.5) * params.area;
         positions[i3 + 1] = (Math.random() - 0.5) * params.area;
         positions[i3 + 2] = (Math.random() - 0.5) * params.area;
-
         velocities[i] = 0.02 + Math.random() * 0.06;
 
         const randColor = Math.random();
@@ -143,7 +152,6 @@ function generateUnderwater() {
     gradient.addColorStop(1, 'rgba(0,0,0,0)');
     context.fillStyle = gradient;
     context.fillRect(0, 0, 32, 32);
-    
     const texture = new THREE.CanvasTexture(canvas);
 
     material = new THREE.PointsMaterial({
@@ -155,9 +163,36 @@ function generateUnderwater() {
         map: texture,
         transparent: true
     });
-
     points = new THREE.Points(geometry, material);
     scene.add(points);
+
+    // 2. Light Shafts (God Rays) from surface
+    const rayGeo = new THREE.CylinderGeometry(1, 4, 40, 8, 1, true);
+    const rayMat = new THREE.MeshBasicMaterial({ 
+        color: 0x00ffff, 
+        transparent: true, 
+        opacity: 0.05, 
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+    });
+    for(let i=0; i<8; i++) {
+        const ray = new THREE.Mesh(rayGeo, rayMat);
+        ray.position.set((Math.random()-0.5)*30, 10, (Math.random()-0.5)*30);
+        ray.rotation.x = (Math.random() - 0.5) * 0.2;
+        ray.rotation.z = (Math.random() - 0.5) * 0.2;
+        scene.add(ray);
+        sceneObjects.push(ray);
+    }
+
+    // 3. Simple Ocean Floor (Sand)
+    const sandGeo = new THREE.PlaneGeometry(100, 100);
+    const sandMat = new THREE.MeshBasicMaterial({ color: 0x001a33 });
+    const sand = new THREE.Mesh(sandGeo, sandMat);
+    sand.rotation.x = -Math.PI / 2;
+    sand.position.y = -20;
+    scene.add(sand);
+    sceneObjects.push(sand);
 }
 
 function generateStarryNight() {
@@ -168,20 +203,18 @@ function generateStarryNight() {
     handColor1 = '#f6d365';
     handColor2 = '#fda085';
 
+    // 1. Stars
     const params = { count: 15000, size: 0.15, area: 60 };
-    
     geometry = new THREE.BufferGeometry();
     const positions = new Float32Array(params.count * 3);
     const colors = new Float32Array(params.count * 3);
 
-    const color1 = new THREE.Color('#ffffff'); // white star
-    const color2 = new THREE.Color('#f6d365'); // yellow star
-    const color3 = new THREE.Color('#a1c4fd'); // blue star
+    const color1 = new THREE.Color('#ffffff'); // white
+    const color2 = new THREE.Color('#f6d365'); // yellow
+    const color3 = new THREE.Color('#a1c4fd'); // blue
 
     for(let i = 0; i < params.count; i++) {
         const i3 = i * 3;
-        
-        // Random spherical distribution
         const radius = params.area * (0.3 + 0.7 * Math.random());
         const theta = Math.random() * 2 * Math.PI;
         const phi = Math.acos(2 * Math.random() - 1);
@@ -228,6 +261,28 @@ function generateStarryNight() {
 
     points = new THREE.Points(geometry, material);
     scene.add(points);
+
+    // 2. Add Moon
+    const moonGeo = new THREE.SphereGeometry(3, 32, 32);
+    const moonMat = new THREE.MeshBasicMaterial({ color: 0xfffdd0 });
+    const moon = new THREE.Mesh(moonGeo, moonMat);
+    moon.position.set(15, 12, -25);
+    scene.add(moon);
+    sceneObjects.push(moon);
+
+    // Add Moon Glow
+    const glowGeo = new THREE.SphereGeometry(3.8, 32, 32);
+    const glowMat = new THREE.MeshBasicMaterial({ 
+        color: 0xfffdd0, 
+        transparent: true, 
+        opacity: 0.15, 
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+    });
+    const glow = new THREE.Mesh(glowGeo, glowMat);
+    glow.position.copy(moon.position);
+    scene.add(glow);
+    sceneObjects.push(glow);
 }
 
 // Default Mode
@@ -247,12 +302,10 @@ modeButtons.forEach(btn => {
         const selectedMode = e.currentTarget.getAttribute('data-mode');
         currentMode = selectedMode;
         
-        // Reset camera positions smoothly
         targetRotationX = 0;
         targetRotationY = 0;
         targetZoom = 25;
         
-        // Apply Mode
         if (selectedMode === 'galaxy') {
             generateGalaxy();
             modeTitle.innerText = 'Galaxy View';
@@ -280,7 +333,7 @@ window.addEventListener('resize', () => {
 });
 
 // --------------------------------------------------------
-// 4. Gesture Control Variables
+// 4. Input Variables
 // --------------------------------------------------------
 let targetRotationX = 0;
 let targetRotationY = 0;
@@ -290,7 +343,40 @@ let currentRotationX = 0;
 let currentRotationY = 0;
 
 // --------------------------------------------------------
-// 5. MediaPipe Hand Tracking Setup
+// 5. Mouse / Trackpad Controls
+// --------------------------------------------------------
+let isDragging = false;
+let previousMousePosition = { x: 0, y: 0 };
+
+renderer.domElement.addEventListener('mousedown', (e) => {
+    isDragging = true;
+});
+
+renderer.domElement.addEventListener('mousemove', (e) => {
+    if (isDragging) {
+        const deltaMove = {
+            x: e.offsetX - previousMousePosition.x,
+            y: e.offsetY - previousMousePosition.y
+        };
+        
+        targetRotationY -= (deltaMove.x / window.innerWidth) * Math.PI * 2;
+        targetRotationX -= (deltaMove.y / window.innerHeight) * Math.PI * 2;
+    }
+    previousMousePosition = { x: e.offsetX, y: e.offsetY };
+});
+
+renderer.domElement.addEventListener('mouseup', () => { isDragging = false; });
+renderer.domElement.addEventListener('mouseleave', () => { isDragging = false; });
+
+renderer.domElement.addEventListener('wheel', (e) => {
+    targetZoom += e.deltaY * 0.05;
+    const zoomMin = 5;
+    const zoomMax = (currentMode === 'starrynight') ? 45 : 35;
+    targetZoom = Math.max(zoomMin, Math.min(zoomMax, targetZoom));
+});
+
+// --------------------------------------------------------
+// 6. MediaPipe Hand Tracking Setup
 // --------------------------------------------------------
 const videoElement = document.getElementById('input_video');
 const canvasElement = document.getElementById('output_canvas');
@@ -317,29 +403,29 @@ function onResults(results) {
         }
 
         const hand = results.multiHandLandmarks[0];
-        
         const indexTip = hand[8];
         const thumbTip = hand[4];
         
         const handCenterX = hand[9].x; 
         const handCenterY = hand[9].y;
 
-        targetRotationY = (handCenterX - 0.5) * Math.PI * 2; 
-        targetRotationX = (handCenterY - 0.5) * Math.PI;     
-
         const dx = indexTip.x - thumbTip.x;
         const dy = indexTip.y - thumbTip.y;
         const pinchDistance = Math.sqrt(dx*dx + dy*dy);
         
-        const zoomMin = 5;
-        const zoomMax = (currentMode === 'starrynight') ? 45 : 35; 
-        
-        const dMin = 0.02;
-        const dMax = 0.25;
-        const clampedD = Math.max(dMin, Math.min(dMax, pinchDistance));
-        
-        const mappedZoom = zoomMin + ((clampedD - dMin) / (dMax - dMin)) * (zoomMax - zoomMin);
-        targetZoom = mappedZoom;
+        if (pinchDistance < 0.15) {
+            const zoomMin = 5;
+            const zoomMax = (currentMode === 'starrynight') ? 45 : 35; 
+            const dMin = 0.02;
+            const dMax = 0.15;
+            const clampedD = Math.max(dMin, Math.min(dMax, pinchDistance));
+            const mappedZoom = zoomMin + ((clampedD - dMin) / (dMax - dMin)) * (zoomMax - zoomMin);
+            targetZoom = mappedZoom;
+        } else {
+            // Note: If user uses BOTH hand and mouse, hand has priority since it updates constantly
+            targetRotationY = (handCenterX - 0.5) * Math.PI * 1.2; 
+            targetRotationX = (handCenterY - 0.5) * Math.PI * 0.8; 
+        }
     }
     
     canvasCtx.restore();
@@ -367,7 +453,7 @@ const cameraCapture = new Camera(videoElement, {
 cameraCapture.start();
 
 // --------------------------------------------------------
-// 6. Animation Loop
+// 7. Animation Loop
 // --------------------------------------------------------
 const clock = new THREE.Clock();
 

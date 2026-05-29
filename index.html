@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gesture View</title>
-    <meta name="description" content="A Three.js interactive simulation controlled by hand gestures using MediaPipe.">
+    <meta name="description" content="A Three.js interactive simulation controlled by hand gestures and mouse.">
     <link rel="stylesheet" href="style.css">
     
     <!-- MediaPipe -->
@@ -26,7 +26,7 @@
     </script>
 </head>
 <body>
-    <div id="loading">Initializing Camera & Hand Tracking...<br><small style="font-size: 0.8rem; opacity: 0.7;">Please allow camera access.</small></div>
+    <div id="loading">Initializing Camera & Tracking...<br><small style="font-size: 0.8rem; opacity: 0.7;">You can also use your mouse to control!</small></div>
     <video id="input_video" style="display: none;"></video>
     <canvas id="output_canvas" width="320" height="240"></canvas>
     
@@ -35,8 +35,8 @@
     
     <div class="controls-hint" id="ui-panel">
         <h2 id="mode-title">Galaxy View</h2>
-        <p>🖐️ <strong>Move Hand:</strong> Orbit Scene</p>
-        <p>🤏 <strong>Pinch:</strong> Zoom In / Out</p>
+        <p>🖐️🖱️ <strong>Move Hand / Drag:</strong> Orbit Scene</p>
+        <p>🤏🖱️ <strong>Pinch / Scroll:</strong> Zoom In / Out</p>
         
         <div class="mode-selector">
             <button class="mode-btn active" data-mode="galaxy">🌌 Galaxy</button>
